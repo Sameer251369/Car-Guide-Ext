@@ -305,6 +305,7 @@ function PopularCard({ vehicle }) {
 export default function Home() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [minPrice, setMinPrice] = useState(5);
   const [maxPrice, setMaxPrice] = useState(50);
   const [wordIndex, setWordIndex] = useState(0);
@@ -342,10 +343,46 @@ export default function Home() {
     return source.slice(0, 8);
   }, [allVehicles]);
 
+  const searchSuggestions = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase();
+    if (query.length < 2) return [];
+
+    return allVehicles
+      .map((vehicle) => {
+        const brand = pick(vehicle, ['brand_name', 'brand', 'make']);
+        const model = pick(vehicle, ['model_name', 'model', 'name']);
+        const title = [brand, model].filter(Boolean).join(' ');
+        const normalizedTitle = title.toLocaleLowerCase();
+        const normalizedModel = String(model || '').toLocaleLowerCase();
+        const position = normalizedTitle.indexOf(query);
+        if (!title || position < 0) return null;
+        return {
+          id: vehicle.id,
+          slug: vehicle.slug,
+          title,
+          position,
+          modelMatch: normalizedModel.startsWith(query),
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => Number(b.modelMatch) - Number(a.modelMatch) || a.position - b.position || a.title.localeCompare(b.title))
+      .slice(0, 6);
+  }, [allVehicles, searchQuery]);
+
   const handleSearch = (event) => {
     event.preventDefault();
     const query = searchQuery.trim();
+    setShowSuggestions(false);
     navigate(query ? `${ROUTES.vehicles}?search=${encodeURIComponent(query)}` : ROUTES.vehicles);
+  };
+
+  // One delegated list handler serves every suggestion result.
+  const handleSuggestionClick = (event) => {
+    const option = event.target.closest('[data-vehicle-suggestion]');
+    if (!option || !event.currentTarget.contains(option)) return;
+    setSearchQuery(option.dataset.title);
+    setShowSuggestions(false);
+    navigate(`${ROUTES.vehicles}/${option.dataset.slug || option.dataset.id}`);
   };
 
   const container = 'mx-auto w-full min-w-0 max-w-[1320px] px-5 sm:px-8 lg:px-12';
@@ -407,15 +444,28 @@ export default function Home() {
                   <label htmlFor="home-search" className="sr-only">
                     Search for a car, brand or model
                   </label>
+                  <div className="relative">
                   <div className="flex h-16 items-center gap-3 rounded-full border border-white/20 bg-white/10 pl-6 pr-2 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)] backdrop-blur-2xl focus-within:border-[#ffb224]">
                     <Search className="h-5 w-5 shrink-0 text-white/60" aria-hidden="true" />
                     <input
                       id="home-search"
                       type="search"
                       value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
+                      onChange={(e) => {
+                        setSearchQuery(e.target.value);
+                        setShowSuggestions(true);
+                      }}
+                      onFocus={() => setShowSuggestions(true)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape') setShowSuggestions(false);
+                      }}
                       placeholder="Search car, brand or model"
                       className="h-full min-w-0 flex-1 bg-transparent text-lg text-white placeholder:text-white/50 focus:outline-none"
+                      autoComplete="off"
+                      role="combobox"
+                      aria-autocomplete="list"
+                      aria-expanded={showSuggestions && searchSuggestions.length > 0}
+                      aria-controls="home-search-suggestions"
                     />
                     <button
                       type="submit"
@@ -423,6 +473,31 @@ export default function Home() {
                     >
                       Search
                     </button>
+                  </div>
+                  {showSuggestions && searchSuggestions.length > 0 && (
+                    <ul
+                      id="home-search-suggestions"
+                      role="listbox"
+                      aria-label="Car suggestions"
+                      onClick={handleSuggestionClick}
+                      className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-white/15 bg-[#11161d] p-2 shadow-2xl"
+                    >
+                      {searchSuggestions.map((suggestion) => (
+                        <li key={suggestion.id} role="option" aria-selected="false">
+                          <button
+                            type="button"
+                            data-vehicle-suggestion
+                            data-id={suggestion.id}
+                            data-slug={suggestion.slug || ''}
+                            data-title={suggestion.title}
+                            className="w-full rounded-xl px-4 py-3 text-left text-base font-semibold text-white transition-colors hover:bg-white/10 focus:bg-white/10 focus:outline-none"
+                          >
+                            {suggestion.title}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   </div>
                 </form>
 
