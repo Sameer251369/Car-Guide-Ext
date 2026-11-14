@@ -102,7 +102,7 @@ export default function App() {
           <Route path="/blog" element={<Blog />} />
           <Route path="/blog/:slug" element={<ArticleDetail />} />
           <Route path="/calculator" element={<Calculator />} />
-          <Route path="/about" element={<About />} />
+          <Route path="/about" element={<About isAdmin={isAdmin} />} />
           <Route path="/admin/login" element={<AdminLogin onAuthenticated={() => setIsAdmin(true)} />} />
           <Route
             path="/admin/worklist"

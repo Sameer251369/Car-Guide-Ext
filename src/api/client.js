@@ -133,6 +133,31 @@ export const api = {
     const res = await client.get('/auth/me/');
     return res.data;
   },
+
+  getReels: async () => {
+    const res = await client.get('/reels/');
+    return Array.isArray(res.data) ? res.data : (res.data?.results || []);
+  },
+
+  getAdminReels: async () => {
+    const res = await client.get('/reels/');
+    return res.data;
+  },
+
+  createReel: async (payload) => {
+    const res = await client.post('/reels/', payload);
+    return res.data;
+  },
+
+  updateReel: async (id, payload) => {
+    const res = await client.patch(`/reels/${id}/`, payload);
+    return res.data;
+  },
+
+  deleteReel: async (id) => {
+    const res = await client.delete(`/reels/${id}/`);
+    return res.data;
+  },
   // Portfolio
   getBrands: async () => {
     const res = await client.get('/brands/');

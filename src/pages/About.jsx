@@ -1,6 +1,7 @@
-import React from 'react';
-import { Mail, Phone, ArrowUpRight, Globe, Camera, Mic, Radio, Check } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Mail, Phone, ArrowUpRight, Globe, Camera, Mic, Radio, Check, Play, Plus, ChevronLeft, ChevronRight, X, Upload, Pencil, Trash2, ExternalLink } from 'lucide-react';
 import SEOHead from '../components/SEOHead';
+import api from '../api/client';
 
 /*
   About, in the same look as the on-road price calculator
@@ -98,7 +99,97 @@ const initials = (name) =>
     .join('')
     .slice(0, 2);
 
-export default function About() {
+const emptyReel = { title: '', caption: '', video_url: '', is_published: true, display_order: 0 };
+
+function ReelsSection({ isAdmin }) {
+  const [reels, setReels] = useState([]);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(emptyReel);
+  const [videoFile, setVideoFile] = useState(null);
+  const [coverFile, setCoverFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [offset, setOffset] = useState(0);
+
+  const load = async () => {
+    try { setReels(await api.getReels()); } catch { setReels([]); }
+  };
+  useEffect(() => { load(); }, []);
+
+  const openCreate = () => {
+    setEditing(null); setForm(emptyReel); setVideoFile(null); setCoverFile(null); setError(''); setModalOpen(true);
+  };
+  const openEdit = (reel) => {
+    setEditing(reel); setForm({ title: reel.title, caption: reel.caption || '', video_url: reel.video_url || '', is_published: reel.is_published, display_order: reel.display_order || 0 }); setVideoFile(null); setCoverFile(null); setError(''); setModalOpen(true);
+  };
+  const save = async (event) => {
+    event.preventDefault(); setBusy(true); setError('');
+    const payload = new FormData();
+    Object.entries(form).forEach(([key, value]) => payload.append(key, value));
+    if (videoFile) payload.append('video', videoFile);
+    if (coverFile) payload.append('cover', coverFile);
+    try {
+      if (editing) await api.updateReel(editing.id, payload); else await api.createReel(payload);
+      setModalOpen(false); await load();
+    } catch (err) {
+      const data = err?.response?.data;
+      setError(data && typeof data === 'object' ? Object.values(data).flat().join(' ') : 'Could not save this reel. Check your admin session and try again.');
+    } finally { setBusy(false); }
+  };
+  const remove = async (reel) => {
+    if (!window.confirm(`Delete “${reel.title}”?`)) return;
+    try { await api.deleteReel(reel.id); await load(); } catch { setError('Could not delete this reel.'); }
+  };
+
+  return (
+    <section className={`${section} border-t border-white/10`}>
+      <div className={wrap}>
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="mb-3 text-xs font-bold uppercase tracking-[0.22em] text-[#ffb020]">From the feed</p>
+            <h2 className={h2Cls}>Reels from the road</h2>
+            <p className="mt-3 max-w-xl leading-relaxed text-white/60">Quick looks at new launches, test drives and life behind the lens.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            {isAdmin && <button onClick={openCreate} className="inline-flex items-center gap-2 rounded-full bg-[#ffb020] px-4 py-2.5 text-sm font-bold text-black hover:bg-[#ffc24d"><Plus className="h-4 w-4" /> Add reel</button>}
+            <button aria-label="Previous reels" onClick={() => setOffset(Math.max(0, offset - 1))} disabled={offset === 0} className="rounded-full border border-white/15 p-3 hover:border-[#ffb020] disabled:opacity-30"><ChevronLeft className="h-5 w-5" /></button>
+            <button aria-label="Next reels" onClick={() => setOffset(Math.min(Math.max(0, reels.length - 3), offset + 1))} disabled={offset >= Math.max(0, reels.length - 3)} className="rounded-full border border-white/15 p-3 hover:border-[#ffb020] disabled:opacity-30"><ChevronRight className="h-5 w-5" /></button>
+          </div>
+        </div>
+
+        {reels.length ? <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {reels.slice(offset, offset + 3).map((reel) => <article key={reel.id} className="group overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#0d1119]">
+            <div className="relative aspect-[9/12] bg-black">
+              {reel.video ? <video src={reel.video} poster={reel.cover || undefined} controls playsInline preload="metadata" className="h-full w-full object-cover" /> : reel.cover ? <a href={reel.video_url} target="_blank" rel="noreferrer" className="relative block h-full"><img src={reel.cover} alt={reel.title} className="h-full w-full object-cover" /><span className="absolute inset-0 grid place-items-center bg-black/25 text-white"><Play className="h-14 w-14 fill-white" /></span></a> : <a href={reel.video_url} target="_blank" rel="noreferrer" className="grid h-full place-items-center bg-gradient-to-br from-[#252018] to-black text-[#ffb020]"><Play className="h-14 w-14" /></a>}
+            </div>
+            <div className="flex items-start justify-between gap-3 p-5">
+              <div className="min-w-0"><h3 className="cg-display text-lg">{reel.title}</h3>{reel.caption && <p className="mt-2 text-sm leading-relaxed text-white/60">{reel.caption}</p>}{!reel.video && reel.video_url && <a className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#ffb020]" href={reel.video_url} target="_blank" rel="noreferrer">Watch reel <ExternalLink className="h-3.5 w-3.5" /></a>}</div>
+              {isAdmin && <div className="flex shrink-0 gap-1"><button onClick={() => openEdit(reel)} aria-label={`Edit ${reel.title}`} className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white"><Pencil className="h-4 w-4" /></button><button onClick={() => remove(reel)} aria-label={`Delete ${reel.title}`} className="rounded-lg p-2 text-red-300 hover:bg-red-500/15"><Trash2 className="h-4 w-4" /></button></div>}
+            </div>
+          </article>)}
+        </div> : <div className="mt-8 grid min-h-64 place-items-center rounded-3xl border border-dashed border-white/15 bg-white/[0.02] p-8 text-center"><div><span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#ffb020]/10 text-[#ffb020]"><Play className="h-6 w-6" /></span><p className="mt-4 font-semibold">The next drive is coming soon</p><p className="mt-1 text-sm text-white/50">New reels will show up here.</p></div></div>}
+      </div>
+
+      {modalOpen && <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-5" onMouseDown={(e) => { if (e.target === e.currentTarget) setModalOpen(false); }}>
+        <div role="dialog" aria-modal="true" aria-labelledby="reel-modal-title" className="max-h-[94vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-white/10 bg-[#10131a] shadow-2xl sm:rounded-3xl">
+          <div className="sticky top-0 z-10 flex items-start justify-between border-b border-white/10 bg-[#10131a]/95 p-5 backdrop-blur sm:p-7"><div><p className="text-xs font-bold uppercase tracking-[0.2em] text-[#ffb020]">Reel library</p><h3 id="reel-modal-title" className="cg-display mt-2 text-2xl">{editing ? 'Edit reel' : 'Add a reel'}</h3><p className="mt-1 text-sm text-white/50">Upload a vertical video or link a hosted reel.</p></div><button onClick={() => setModalOpen(false)} aria-label="Close" className="rounded-full p-2 hover:bg-white/10"><X className="h-5 w-5" /></button></div>
+          <form onSubmit={save} className="space-y-5 p-5 sm:p-7">
+            <label className="block text-sm font-semibold text-white/80">Reel title<input required maxLength={160} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. First drive in the new SUV" className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder:text-white/30 outline-none focus:border-[#ffb020]" /></label>
+            <label className="block text-sm font-semibold text-white/80">Caption <span className="font-normal text-white/40">(optional)</span><textarea maxLength={280} rows={3} value={form.caption} onChange={(e) => setForm({ ...form, caption: e.target.value })} placeholder="A short description for viewers" className="mt-2 w-full resize-y rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder:text-white/30 outline-none focus:border-[#ffb020]" /></label>
+            <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-semibold text-white/80">Video file<input type="file" accept="video/mp4,video/webm,video/quicktime" onChange={(e) => setVideoFile(e.target.files?.[0] || null)} className="mt-2 block w-full text-sm text-white/60 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-white" /><span className="mt-1 block text-xs text-white/40">MP4, WebM or MOV. Cloudinary stores uploads when configured.</span></label><label className="block text-sm font-semibold text-white/80">Cover image<input type="file" accept="image/*" onChange={(e) => setCoverFile(e.target.files?.[0] || null)} className="mt-2 block w-full text-sm text-white/60 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-white" /><span className="mt-1 block text-xs text-white/40">Optional thumbnail shown before playback.</span></label></div>
+            <label className="block text-sm font-semibold text-white/80">Or hosted video URL<input type="url" value={form.video_url} onChange={(e) => setForm({ ...form, video_url: e.target.value })} placeholder="https://…" className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder:text-white/30 outline-none focus:border-[#ffb020]" /><span className="mt-1 block text-xs text-white/40">Use a direct video URL for playback, or a social reel link to open it externally.</span></label>
+            <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-semibold text-white/80">Display order<input type="number" min="0" value={form.display_order} onChange={(e) => setForm({ ...form, display_order: e.target.value })} className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white outline-none focus:border-[#ffb020]" /></label><label className="flex items-center gap-3 self-end rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-semibold"><input type="checkbox" checked={form.is_published} onChange={(e) => setForm({ ...form, is_published: e.target.checked })} className="h-4 w-4 accent-[#ffb020]" /> Publish on About Us</label></div>
+            {error && <p role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">{error}</p>}
+            <div className="flex flex-col-reverse gap-3 border-t border-white/10 pt-5 sm:flex-row sm:justify-end"><button type="button" onClick={() => setModalOpen(false)} className="rounded-xl border border-white/15 px-5 py-3 font-semibold hover:bg-white/5">Cancel</button><button disabled={busy || (!videoFile && !form.video_url && !editing?.video)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#ffb020] px-5 py-3 font-bold text-black hover:bg-[#ffc24d] disabled:opacity-50"><Upload className="h-4 w-4" />{busy ? 'Saving…' : editing ? 'Save changes' : 'Add reel'}</button></div>
+          </form>
+        </div>
+      </div>}
+    </section>
+  );
+}
+
+export default function About({ isAdmin = false }) {
   return (
     <>
       <SEOHead
@@ -203,6 +294,8 @@ export default function About() {
             </div>
           </div>
         </section>
+
+        <ReelsSection isAdmin={isAdmin} />
 
         {/* ================= INTERNATIONAL ================= */}
         <section className={`${section} border-t border-white/10`}>
