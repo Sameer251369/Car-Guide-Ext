@@ -231,7 +231,7 @@ function Pendulum({ tick, label }) {
       animate={{ rotate: [0, 16, -11, 7, -4, 2, 0] }}
       transition={{ duration: 3.4, ease: 'easeInOut' }}
       style={{ transformOrigin: '50% 0%' }}
-      className="pointer-events-none absolute right-[7%] top-20 hidden flex-col items-center lg:flex"
+      className="pointer-events-none absolute right-[7%] top-0 hidden flex-col items-center lg:flex"
     >
       <span className="h-[16svh] w-px bg-gradient-to-b from-white/0 to-white/45" />
       <span className="flex h-11 w-11 items-center justify-center rounded-full border border-[#ffb224] bg-[#0a0e13] text-[12px] font-bold text-[#ffb224]">
@@ -311,8 +311,103 @@ function RainGlass() {
   );
 }
 
-function Hero({ featured, loading }) {
+function Hero() {
   const ref = useRef(null);
+
+  // cursor-responsive light (desktop pointers only)
+  const lx = useMotionValue(-600);
+  const ly = useMotionValue(-600);
+  const light = useMotionTemplate`radial-gradient(560px circle at ${lx}px ${ly}px, rgba(255,178,36,0.13), transparent 62%)`;
+  const onMove = (e) => {
+    if (e.pointerType === 'touch' || !ref.current) return;
+    const r = ref.current.getBoundingClientRect();
+    lx.set(e.clientX - r.left);
+    ly.set(e.clientY - r.top);
+  };
+
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
+  const fade = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
+
+  return (
+    <section
+      ref={ref}
+      onPointerMove={onMove}
+      className="relative isolate overflow-hidden bg-[#0a0e13] text-white"
+      aria-labelledby="home-hero-title"
+    >
+      <HeroMedia>
+        <div className={`relative flex min-h-[100svh] flex-col justify-end pb-6 pt-28 sm:pb-8 ${container}`}>
+          {/* atmosphere */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#0a0e13]/15" />
+          <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: light }} />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0a0e13]/55 via-transparent to-[#0a0e13]/70"
+          />
+
+          {/* glass bar */}
+          <motion.div
+            style={{ opacity: fade }}
+            className="relative max-w-[980px] rounded-3xl border border-white/15 bg-[#0a0e13]/25 p-5 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-[2px] sm:p-8"
+          >
+            <h1
+              id="home-hero-title"
+              aria-label="Drive beyond the ordinary."
+              className="text-[clamp(2.1rem,5.6vw,5.25rem)] font-black uppercase leading-[1.02] tracking-[-0.03em]"
+              style={wide}
+            >
+              <span className="block">
+                <CharReveal text="Drive beyond" delay={0.15} />
+              </span>
+              <span className="block">
+                <CharReveal text="the ordinary." delay={0.55} />
+              </span>
+            </h1>
+            <motion.p
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.9, ease: EASE, delay: 1.2 }}
+              className="mt-5 max-w-[52ch] text-base leading-relaxed text-white/75 sm:text-lg"
+            >
+              Discover the machine that matches your ambition. Explore India’s cars, compare specifications, and find
+              your actual on-road price.
+            </motion.p>
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.9, ease: EASE, delay: 1.35 }}
+              className="mt-7 flex flex-wrap gap-3"
+            >
+              <Magnetic>
+                <Link to={ROUTES.vehicles} className={btnPrimary}>
+                  Explore Cars
+                  <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
+                </Link>
+              </Magnetic>
+              <Magnetic>
+                <Link to={ROUTES.calculator} className={btnGhost}>
+                  <Calculator className="h-5 w-5" aria-hidden="true" />
+                  Calculate On-Road Price
+                </Link>
+              </Magnetic>
+            </motion.div>
+          </motion.div>
+
+          <RainGlass />
+        </div>
+      </HeroMedia>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Featured cars (its own section, directly below the hero)           */
+/* ------------------------------------------------------------------ */
+
+function Featured({ featured, loading }) {
+  const ref = useRef(null);
+  // Start the reveal only when the section scrolls into view.
+  const inView = useInView(ref, { once: true, amount: 0.3 });
   const [[index, dir], setSlide] = useState([0, 1]);
   const count = featured.length;
   const v = featured[index] || null;
@@ -321,32 +416,27 @@ function Hero({ featured, loading }) {
     setSlide(([i]) => [(i + step + count) % count, step]);
   };
 
-  // cursor-responsive light + parallax (desktop pointers only)
-  const lx = useMotionValue(-600);
-  const ly = useMotionValue(-600);
-  const light = useMotionTemplate`radial-gradient(560px circle at ${lx}px ${ly}px, rgba(255,178,36,0.13), transparent 62%)`;
+  // cursor parallax (desktop pointers only)
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
   const carX = useSpring(useTransform(mx, [-0.5, 0.5], [-26, 26]), { stiffness: 70, damping: 18 });
   const carShift = useSpring(useTransform(my, [-0.5, 0.5], [-10, 10]), { stiffness: 70, damping: 18 });
   const ghostX = useSpring(useTransform(mx, [-0.5, 0.5], [18, -18]), { stiffness: 70, damping: 18 });
-
   const onMove = (e) => {
     if (e.pointerType === 'touch' || !ref.current) return;
     const r = ref.current.getBoundingClientRect();
-    lx.set(e.clientX - r.left);
-    ly.set(e.clientY - r.top);
     mx.set((e.clientX - r.left) / r.width - 0.5);
     my.set((e.clientY - r.top) / r.height - 0.5);
   };
 
   // scroll parallax
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
-  const ghostY = useTransform(scrollYProgress, [0, 1], [0, -140]);
-  const carY = useTransform(scrollYProgress, [0, 1], [0, 120]);
-  const carScale = useTransform(scrollYProgress, [0, 1], [1, 1.14]);
-  const fade = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
+  const ghostY = useTransform(scrollYProgress, [0, 1], [50, -50]);
+  const carY = useTransform(scrollYProgress, [0, 1], [40, -40]);
 
+  if (!loading && !v) return null;
+
+  const show = inView && v;
   const model = v ? String(modelOf(v) || titleOf(v)) : '';
   const ghostSize = model.length > 14 ? 'clamp(2.5rem,7vw,7rem)' : 'clamp(3rem,11vw,10.5rem)';
   const strip = v
@@ -362,28 +452,24 @@ function Hero({ featured, loading }) {
     <section
       ref={ref}
       onPointerMove={onMove}
-      className="relative isolate overflow-hidden bg-[#0a0e13] text-white"
-      aria-labelledby="home-hero-title"
+      aria-label="Featured cars"
+      className="relative overflow-hidden border-b border-white/10 bg-[#0a0e13] py-12 text-white sm:py-16"
     >
-      <HeroMedia>
-        <div className={`relative flex min-h-[100svh] flex-col justify-end pb-6 pt-28 sm:pb-8 ${container}`}>
-          {/* atmosphere */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#0a0e13]/15" />
-          <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: light }} />
-          {/* light vignette: darkens only under the navbar and at the very bottom edge */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0a0e13]/55 via-transparent to-[#0a0e13]/70"
-          />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_30%,#1d2733_0%,#0a0e13_65%)]"
+      />
 
-          {/* ghost model name */}
+      <div className={`relative ${container}`}>
+        {/* stage: ghost name, car, pendulum */}
+        <div className="relative h-[clamp(260px,46svh,520px)]">
           <motion.div
             aria-hidden="true"
             style={{ y: ghostY, x: ghostX }}
-            className="pointer-events-none absolute inset-x-0 top-[14svh] flex justify-center px-4"
+            className="pointer-events-none absolute inset-x-0 top-0 flex justify-center"
           >
             <AnimatePresence mode="wait">
-              {v && (
+              {show && (
                 <motion.div
                   key={v.id}
                   exit={{ opacity: 0, transition: { duration: 0.25 } }}
@@ -401,15 +487,14 @@ function Hero({ featured, loading }) {
             </AnimatePresence>
           </motion.div>
 
-          {/* featured car */}
           <motion.div
             aria-hidden="true"
-            style={{ y: carY, scale: carScale }}
-            className="pointer-events-none absolute inset-x-0 top-[12svh] h-[34svh] md:top-[16svh] md:h-[50svh]"
+            style={{ y: carY }}
+            className="pointer-events-none absolute inset-x-0 bottom-0 top-[16%]"
           >
             <motion.div style={{ x: carX, y: carShift }} className="relative mx-auto h-full w-full max-w-[1100px]">
               <AnimatePresence custom={dir}>
-                {v && vehicleImage(v) && (
+                {show && vehicleImage(v) && (
                   <motion.img
                     key={v.id}
                     custom={dir}
@@ -432,131 +517,11 @@ function Hero({ featured, loading }) {
           </motion.div>
 
           <Pendulum tick={index} label={count ? String(index + 1).padStart(2, '0') : ''} />
+        </div>
 
-          {/* foreground */}
-          <motion.div
-            style={{ opacity: fade }}
-            className="relative rounded-3xl border border-white/15 bg-[#0a0e13]/25 p-5 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-[2px] sm:p-8"
-          >
-            <div className="grid items-end gap-8 lg:grid-cols-[1fr_320px] lg:gap-12">
-              <div className="max-w-[900px]">
-                <h1
-                  id="home-hero-title"
-                  aria-label="Drive beyond the ordinary."
-                  className="text-[clamp(2.1rem,5.6vw,5.25rem)] font-black uppercase leading-[1.02] tracking-[-0.03em]"
-                  style={wide}
-                >
-                  <span className="block">
-                    <CharReveal text="Drive beyond" delay={0.15} />
-                  </span>
-                  <span className="block">
-                    <CharReveal text="the ordinary." delay={0.55} />
-                  </span>
-                </h1>
-                <motion.p
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.9, ease: EASE, delay: 1.2 }}
-                  className="mt-5 max-w-[52ch] text-base leading-relaxed text-white/75 sm:text-lg"
-                >
-                  Discover the machine that matches your ambition. Explore India’s cars, compare specifications, and
-                  find your actual on-road price.
-                </motion.p>
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.9, ease: EASE, delay: 1.35 }}
-                  className="mt-7 flex flex-wrap gap-3"
-                >
-                  <Magnetic>
-                    <Link to={ROUTES.vehicles} className={btnPrimary}>
-                      Explore Cars
-                      <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
-                    </Link>
-                  </Magnetic>
-                  <Magnetic>
-                    <Link to={ROUTES.calculator} className={btnGhost}>
-                      <Calculator className="h-5 w-5" aria-hidden="true" />
-                      Calculate On-Road Price
-                    </Link>
-                  </Magnetic>
-                </motion.div>
-              </div>
-
-              {/* featured showcase panel */}
-              <motion.aside
-                initial={{ opacity: 0, x: 30 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 1, ease: EASE, delay: 1.1 }}
-                aria-label="Featured cars"
-                className={`border border-white/15 bg-white/[0.06] p-5 backdrop-blur-xl ${!loading && !v ? 'hidden' : ''}`}
-              >
-                {!loading && !v ? null : loading ? (
-                  <div aria-hidden="true" className="space-y-3 motion-safe:animate-pulse">
-                    <div className="h-3 w-24 bg-white/15" />
-                    <div className="h-7 w-48 bg-white/15" />
-                    <div className="h-5 w-32 bg-white/10" />
-                  </div>
-                ) : (
-                  <>
-                    <p className="text-xs font-semibold text-white/55" aria-live="polite">
-                      Featured · {index + 1} of {count}
-                    </p>
-                    <AnimatePresence mode="wait">
-                      <motion.div
-                        key={v.id}
-                        initial={{ opacity: 0, y: 16 }}
-                        animate={{ opacity: 1, y: 0, transition: { duration: 0.6, ease: EASE } }}
-                        exit={{ opacity: 0, y: -12, transition: { duration: 0.2 } }}
-                        className="mt-3"
-                      >
-                        <p className="text-sm text-white/65">{brandOf(v)}</p>
-                        <p className="mt-0.5 text-2xl font-extrabold leading-tight tracking-[-0.02em]" style={wide}>
-                          {modelOf(v) || titleOf(v)}
-                        </p>
-                        <p className="mt-3 text-sm text-white/55">Starting at</p>
-                        <p className="text-xl font-bold text-[#ffb224]" style={wide}>
-                          {priceOf(v) || 'Price on request'}
-                        </p>
-                      </motion.div>
-                    </AnimatePresence>
-                    <div className="mt-5 flex items-center justify-between gap-3">
-                      <div className="flex gap-2">
-                        <Magnetic strength={0.4}>
-                          <button
-                            type="button"
-                            onClick={() => go(-1)}
-                            aria-label="Previous featured car"
-                            className={`flex h-11 w-11 items-center justify-center rounded-full border border-white/25 transition-colors hover:border-[#ffb224] hover:text-[#ffb224] ${focusRing} focus-visible:ring-offset-[#0a0e13]`}
-                          >
-                            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </Magnetic>
-                        <Magnetic strength={0.4}>
-                          <button
-                            type="button"
-                            onClick={() => go(1)}
-                            aria-label="Next featured car"
-                            className={`flex h-11 w-11 items-center justify-center rounded-full border border-white/25 transition-colors hover:border-[#ffb224] hover:text-[#ffb224] ${focusRing} focus-visible:ring-offset-[#0a0e13]`}
-                          >
-                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </Magnetic>
-                      </div>
-                      <Link
-                        to={hrefOf(v)}
-                        className={`inline-flex items-center gap-1.5 rounded-full text-sm font-semibold underline decoration-[#ffb224] decoration-2 underline-offset-6 transition-colors hover:text-[#ffb224] ${focusRing} focus-visible:ring-offset-[#0a0e13]`}
-                      >
-                        View details
-                        <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                      </Link>
-                    </div>
-                  </>
-                )}
-              </motion.aside>
-            </div>
-
-            {/* spec strip: real data for the featured car only */}
+        {/* details: spec strip + featured panel */}
+        <div className="mt-8 grid items-end gap-8 lg:grid-cols-[1fr_320px] lg:gap-12">
+          <div>
             {strip.length > 0 && (
               <AnimatePresence mode="wait">
                 <motion.dl
@@ -564,7 +529,7 @@ function Hero({ featured, loading }) {
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0, transition: { duration: 0.6, ease: EASE, delay: 0.15 } }}
                   exit={{ opacity: 0, transition: { duration: 0.15 } }}
-                  className="mt-8 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-white/15 pt-5 sm:grid-cols-4"
+                  className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-white/15 pt-5 sm:grid-cols-4"
                 >
                   {strip.map((s) => (
                     <div key={s.label}>
@@ -577,11 +542,74 @@ function Hero({ featured, loading }) {
                 </motion.dl>
               </AnimatePresence>
             )}
-          </motion.div>
+          </div>
 
-          <RainGlass />
+          <aside aria-label="Featured car controls" className="border border-white/15 bg-white/[0.06] p-5 backdrop-blur-xl">
+            {loading || !v ? (
+              <div aria-hidden="true" className="space-y-3 motion-safe:animate-pulse">
+                <div className="h-3 w-24 bg-white/15" />
+                <div className="h-7 w-48 bg-white/15" />
+                <div className="h-5 w-32 bg-white/10" />
+              </div>
+            ) : (
+              <>
+                <p className="text-xs font-semibold text-white/55" aria-live="polite">
+                  Featured · {index + 1} of {count}
+                </p>
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={v.id}
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0, transition: { duration: 0.6, ease: EASE } }}
+                    exit={{ opacity: 0, y: -12, transition: { duration: 0.2 } }}
+                    className="mt-3"
+                  >
+                    <p className="text-sm text-white/65">{brandOf(v)}</p>
+                    <p className="mt-0.5 text-2xl font-extrabold leading-tight tracking-[-0.02em]" style={wide}>
+                      {modelOf(v) || titleOf(v)}
+                    </p>
+                    <p className="mt-3 text-sm text-white/55">Starting at</p>
+                    <p className="text-xl font-bold text-[#ffb224]" style={wide}>
+                      {priceOf(v) || 'Price on request'}
+                    </p>
+                  </motion.div>
+                </AnimatePresence>
+                <div className="mt-5 flex items-center justify-between gap-3">
+                  <div className="flex gap-2">
+                    <Magnetic strength={0.4}>
+                      <button
+                        type="button"
+                        onClick={() => go(-1)}
+                        aria-label="Previous featured car"
+                        className={`flex h-11 w-11 items-center justify-center rounded-full border border-white/25 transition-colors hover:border-[#ffb224] hover:text-[#ffb224] ${focusRing} focus-visible:ring-offset-[#0a0e13]`}
+                      >
+                        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </Magnetic>
+                    <Magnetic strength={0.4}>
+                      <button
+                        type="button"
+                        onClick={() => go(1)}
+                        aria-label="Next featured car"
+                        className={`flex h-11 w-11 items-center justify-center rounded-full border border-white/25 transition-colors hover:border-[#ffb224] hover:text-[#ffb224] ${focusRing} focus-visible:ring-offset-[#0a0e13]`}
+                      >
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </Magnetic>
+                  </div>
+                  <Link
+                    to={hrefOf(v)}
+                    className={`inline-flex items-center gap-1.5 rounded-full text-sm font-semibold underline decoration-[#ffb224] decoration-2 underline-offset-6 transition-colors hover:text-[#ffb224] ${focusRing} focus-visible:ring-offset-[#0a0e13]`}
+                  >
+                    View details
+                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </div>
+              </>
+            )}
+          </aside>
         </div>
-      </HeroMedia>
+      </div>
     </section>
   );
 }
@@ -1411,7 +1439,8 @@ export default function Home() {
           description="Explore cars, compare specifications, discover variants, and calculate the on-road price for your state — all in one place."
         />
 
-        <Hero featured={featured} loading={isLoading} />
+        <Hero />
+        <Featured featured={featured} loading={isLoading} />
         <Discovery vehicles={allVehicles} isLoading={isLoading} isError={isError} refetch={refetch} />
         <Numbers vehicles={allVehicles} />
         <OnRoad vehicles={allVehicles} />
